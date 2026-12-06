@@ -32,9 +32,16 @@ export const PLAN_PRICE_IDS: Record<string, Record<string, string | undefined>> 
     monthly: process.env.STRIPE_PRICE_PRO_MONTHLY,
     yearly: process.env.STRIPE_PRICE_PRO_YEARLY,
   },
+  // Claude connector plan: monthly only (no yearly price exists).
+  claude: {
+    monthly: process.env.STRIPE_PRICE_CLAUDE_MONTHLY,
+  },
 };
 
-export type PlanKey = 'starter' | 'growth' | 'pro';
+/** Each Google Ads account beyond the first on the Claude plan (49 SAR/month). */
+export const CLAUDE_EXTRA_ACCOUNT_PRICE_ID = () => process.env.STRIPE_PRICE_CLAUDE_EXTRA_ACCOUNT_MONTHLY;
+
+export type PlanKey = 'starter' | 'growth' | 'pro' | 'claude';
 export type PeriodKey = 'monthly' | 'yearly';
 
 /**
@@ -77,13 +84,13 @@ export function planFromSubscription(subscription: Stripe.Subscription) {
   }
 
   return {
-    plan: (['starter', 'growth', 'pro'].includes(String(metaPlan)) ? metaPlan : 'starter') as PlanKey,
+    plan: (['starter', 'growth', 'pro', 'claude'].includes(String(metaPlan)) ? metaPlan : 'starter') as PlanKey,
     period: (['monthly', 'yearly'].includes(String(metaPeriod)) ? metaPeriod : 'monthly') as PeriodKey,
     source: 'metadata' as const,
   };
 }
 
-function getStripe() {
+export function getStripe() {
   const secretKey = process.env.STRIPE_SECRET_KEY;
   if (!isConfiguredEnv(secretKey)) throw new Error('Missing STRIPE_SECRET_KEY');
 
@@ -96,8 +103,10 @@ function getStripe() {
 export interface CheckoutParams {
   userId: string;
   email: string;
-  plan: 'starter' | 'growth' | 'pro';
+  plan: 'starter' | 'growth' | 'pro' | 'claude';
   period: 'monthly' | 'yearly';
+  /** Claude plan only: Google Ads accounts beyond the first, billed per account. */
+  extraAccounts?: number;
   successUrl: string;
   cancelUrl: string;
   trialDays?: number;
@@ -128,11 +137,17 @@ export function buildCheckoutSessionParams(params: CheckoutParams): Stripe.Check
     throw new Error(`Missing Stripe price for plan/period: ${params.plan}/${params.period}`);
   }
 
+  const extraAccounts = params.plan === 'claude' ? Math.max(0, Math.min(99, Math.floor(params.extraAccounts ?? 0))) : 0;
+  const extraPriceId = CLAUDE_EXTRA_ACCOUNT_PRICE_ID();
+  if (extraAccounts > 0 && !isConfiguredEnv(extraPriceId)) {
+    throw new Error('Missing Stripe price for Claude extra accounts');
+  }
   const subscriptionData: Stripe.Checkout.SessionCreateParams.SubscriptionData = {
     metadata: {
       userId: params.userId,
       plan: params.plan,
       period: params.period,
+      ...(params.plan === 'claude' ? { ads_accounts: String(1 + extraAccounts) } : {}),
     },
   };
   // Omitting `trial_period_days` does NOT mean "no trial": Stripe then applies
@@ -148,7 +163,11 @@ export function buildCheckoutSessionParams(params: CheckoutParams): Stripe.Check
   const session: Stripe.Checkout.SessionCreateParams = {
     mode: 'subscription',
     payment_method_types: ['card'],
-    line_items: [{ price: priceId.trim(), quantity: 1 }],
+    // The plan price stays first: planFromSubscription reads items[0].
+    line_items: [
+      { price: priceId.trim(), quantity: 1 },
+      ...(extraAccounts > 0 ? [{ price: extraPriceId!.trim(), quantity: extraAccounts }] : []),
+    ],
     subscription_data: subscriptionData,
     success_url: params.successUrl,
     cancel_url: params.cancelUrl,

@@ -105,6 +105,7 @@ export const PLAN_PRICE_SAR: Record<BillingPlan, number> = {
   starter: 500,
   growth: 1200,
   pro: 2500,
+  claude: 149,
 };
 
 export type BudgetCaps = {

@@ -382,7 +382,7 @@ CREATE INDEX idx_chat_sessions_account ON chat_sessions(account_id);
 CREATE TABLE IF NOT EXISTS subscriptions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  plan TEXT NOT NULL CHECK (plan IN ('starter', 'growth', 'pro')),
+  plan TEXT NOT NULL CHECK (plan IN ('starter', 'growth', 'pro', 'claude')),
   billing_period TEXT NOT NULL CHECK (billing_period IN ('monthly', 'yearly')),
   status TEXT DEFAULT 'trialing' CHECK (status IN ('trialing', 'active', 'past_due', 'canceled', 'paused')),
   trial_ends_at TIMESTAMPTZ,

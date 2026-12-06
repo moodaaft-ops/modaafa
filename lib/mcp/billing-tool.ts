@@ -8,7 +8,7 @@ import { readAccessOverrides } from '@/lib/billing/access-overrides';
 import { isModaafaOperator } from '@/lib/platform/operators';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { appOrigin } from './oauth';
-import { McpUserError } from './context';
+import { listAccounts, McpUserError } from './context';
 import { getUserScopedClient } from './user-session';
 import type { McpTool } from './tools';
 
@@ -19,7 +19,7 @@ import type { McpTool } from './tools';
  * here: the user pays on Stripe's page, then lands on /claude/subscribed.
  */
 
-const PLANS = ['starter', 'growth', 'pro'] as const;
+const PLANS = ['claude', 'starter', 'growth', 'pro'] as const;
 
 const ERRORS_AR: Record<string, string> = {
   already_subscribed: 'عندك اشتراك فعّال من قبل. لو تبي تغيّر الباقة افتح صفحة الاشتراك في مُضاعِف.',
@@ -33,21 +33,24 @@ export const startSubscriptionTool: McpTool = {
   name: 'start_subscription',
   title: 'تفعيل الاشتراك',
   description:
-    'Creates a Stripe checkout link for a Modaafa subscription (starter by default, with the free trial when the user is ' +
-    'eligible). Call it when the user wants to subscribe or a tool returned subscription_required. Give the user the link; ' +
+    'Creates a Stripe checkout link for a Modaafa subscription, with the free 14-day trial when the user is eligible. ' +
+    'Default plan "claude": 149 SAR/month for one Google Ads account, plus 49 SAR/month per extra account (set accounts). ' +
+    'The full platform plans (starter 500, growth 1200, pro 2500 SAR/month) are for teams that also use the web app. ' +
+    'Call it when the user wants to subscribe or a tool returned subscription_required. Give the user the link; ' +
     'they pay on Stripe and come back to continue in Claude. Nothing is charged by this call.',
   inputSchema: {
     type: 'object',
     properties: {
-      plan: { type: 'string', enum: [...PLANS], description: 'Default starter.' },
-      period: { type: 'string', enum: ['monthly', 'yearly'], description: 'Default monthly.' },
+      plan: { type: 'string', enum: [...PLANS], description: 'Default claude.' },
+      period: { type: 'string', enum: ['monthly', 'yearly'], description: 'Default monthly. The claude plan is monthly only.' },
+      accounts: { type: 'integer', minimum: 1, maximum: 50, description: 'Claude plan: how many Google Ads accounts to cover. Default: the linked accounts, at least 1.' },
     },
     additionalProperties: false,
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   async run(args, ctx) {
-    const plan = (PLANS as readonly string[]).includes(String(args.plan)) ? (String(args.plan) as (typeof PLANS)[number]) : 'starter';
-    const period = args.period === 'yearly' ? 'yearly' : 'monthly';
+    const plan = (PLANS as readonly string[]).includes(String(args.plan)) ? (String(args.plan) as (typeof PLANS)[number]) : 'claude';
+    const period = plan !== 'claude' && args.period === 'yearly' ? 'yearly' : 'monthly';
     try {
       const limit = await checkRateLimit({ req: ctx.req, scope: 'mcp_checkout', limit: 5, windowSeconds: 3600, identifier: ctx.userId });
       if (!limit.allowed) throw new McpUserError('too_many_requests', 'طلبت روابط اشتراك كثير، انتظر شوي.');
@@ -69,6 +72,12 @@ export const startSubscriptionTool: McpTool = {
     const decision = checkoutTrialDecision(billing);
     if (decision.action === 'blocked') throw new McpUserError(decision.error, ERRORS_AR[decision.error]);
 
+    let accounts = 1;
+    if (plan === 'claude') {
+      const requested = Number(args.accounts);
+      if (Number.isFinite(requested) && requested >= 1) accounts = Math.min(50, Math.floor(requested));
+      else accounts = Math.max(1, Math.min(50, (await listAccounts(ctx.userId)).accounts.length));
+    }
     const base = appOrigin();
     const customerId = await ensureStripeCustomer({ userId: ctx.userId, email, existingCustomerId: billing.stripeCustomerId });
     const gift = await refereeGiftPromotion({ getDb: createAdminClient, stripe: arabicCheckoutStripe }, { userId: ctx.userId, customerId });
@@ -78,13 +87,14 @@ export const startSubscriptionTool: McpTool = {
       email,
       plan,
       period,
+      extraAccounts: plan === 'claude' ? accounts - 1 : 0,
       successUrl: `${base}/api/billing/checkout/complete?session_id={CHECKOUT_SESSION_ID}&return_to=${CLAUDE_CHECKOUT_RETURN}`,
       cancelUrl: `${base}/claude/subscribed?canceled=1`,
       trialDays: decision.trialDays,
       customerId,
       promotionCodeId: gift?.id ?? null,
       idempotencyKey: createHash('sha256')
-        .update(`modaafa-checkout:${ctx.userId}:${plan}:${period}:${bucket}:claude${gift?.id ? `:${gift.id}` : ''}`)
+        .update(`modaafa-checkout:${ctx.userId}:${plan}:${period}:${accounts}:${bucket}:claude${gift?.id ? `:${gift.id}` : ''}`)
         .digest('hex'),
     });
     if (!session.url) throw new Error('Stripe checkout session did not return a URL');
@@ -92,6 +102,7 @@ export const startSubscriptionTool: McpTool = {
       checkout_url: session.url,
       plan,
       period,
+      ...(plan === 'claude' ? { accounts, monthly_total_sar: 149 + (accounts - 1) * 49 } : {}),
       trial_days: decision.trialDays,
       message_ar:
         decision.trialDays > 0

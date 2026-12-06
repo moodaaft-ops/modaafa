@@ -10,6 +10,7 @@ import { launchPreviewModel } from '@/lib/launch/preview';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { McpUserError, resolveAccount } from './context';
 import type { McpTool } from './tools';
+import { assertAccountCovered } from './plan-seats';
 
 /**
  * plan_campaign: a brand-new campaign from scratch, through the same launch
@@ -154,6 +155,7 @@ export const planCampaignTool: McpTool = {
     }
 
     const { account } = await resolveAccount(ctx.userId, args.customer_id);
+    await assertAccountCovered(ctx.userId, account.id);
     const admin = createAdminClient();
     const { data: business } = await admin
       .from('businesses')

@@ -28,8 +28,8 @@ function accountsFor(businessId: string, count: number, prefix = 'a') {
   }));
 }
 
-test('the per-plan caps are trial 1, starter 3, growth 10 and pro 50 accounts', () => {
-  assert.deepEqual(OPTIMIZER_ACCOUNTS_PER_PLAN, { trial: 1, starter: 3, growth: 10, pro: 50 });
+test('the per-plan caps are trial 1, starter 3, growth 10, pro 50 and claude 1 accounts', () => {
+  assert.deepEqual(OPTIMIZER_ACCOUNTS_PER_PLAN, { trial: 1, starter: 3, growth: 10, pro: 50, claude: 1 });
 });
 
 test('a trial user keeps one account: the selected one, whichever it is', () => {

@@ -28,6 +28,7 @@ import {
 } from './context';
 import { getUserScopedClient } from './user-session';
 import { undoAction } from './rollback';
+import { assertAccountCovered } from './plan-seats';
 import { planCampaignTool } from './launch-tool';
 import { keywordIdeasTool } from './keyword-tool';
 import { accountsOverviewTool, weeklyReportTool } from './overview-tool';
@@ -350,6 +351,7 @@ const prepareChangeTool: McpTool = {
   paid: true,
   async run(args, ctx) {
     const { account } = await resolveAccount(ctx.userId, args.customer_id);
+    await assertAccountCovered(ctx.userId, account.id);
     const { registry } = await loadEvidence(ctx.userId, account.id);
     const outcome = await prepareChange(withoutCustomerId(args), {
       registry,
@@ -464,7 +466,12 @@ const applyChangeTool: McpTool = {
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   paid: true,
   async run(args, ctx) {
-    const result = await runRecommendationIntent(ctx, String(args.recommendation_id ?? ''), 'approve_execute');
+    const recommendationId = String(args.recommendation_id ?? '');
+    if (/^[0-9a-f-]{36}$/i.test(recommendationId)) {
+      const { data: rec } = await createAdminClient().from('recommendations').select('account_id').eq('id', recommendationId).maybeSingle();
+      if (rec?.account_id) await assertAccountCovered(ctx.userId, rec.account_id);
+    }
+    const result = await runRecommendationIntent(ctx, recommendationId, 'approve_execute');
     return {
       ...result,
       message_ar: result.executed ? 'تم التنفيذ على الحساب، وتقدر تتراجع عنه خلال 30 يوم.' : 'انعتمد التعديل وما انفذ بعد.',

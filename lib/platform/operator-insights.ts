@@ -44,9 +44,9 @@ export type OperatorDataset = {
   /** Operator emails, excluded from customer counts. */
   operatorEmails: string[];
   /** Monthly price per plan, SAR. */
-  monthlyPrices: Record<'starter' | 'growth' | 'pro', number>;
+  monthlyPrices: Record<'starter' | 'growth' | 'pro', number> & { claude?: number };
   /** Yearly price per plan, SAR, when Stripe has one. */
-  yearlyPrices?: Partial<Record<'starter' | 'growth' | 'pro', number | null>>;
+  yearlyPrices?: Partial<Record<'starter' | 'growth' | 'pro' | 'claude', number | null>>;
   /** Tables whose read hit the row cap: numbers drawn from them are a floor. */
   truncated?: string[];
   /** Tables that could not be read (for example before a migration ran). */
@@ -211,13 +211,14 @@ export function monthlyValueOf(
 ) {
   const plan = subscription?.plan as keyof typeof prices | undefined;
   if (!plan || !(plan in prices)) return 0;
+  // Extra accounts on the Claude plan are not in the list price; MRR undercounts them slightly.
   if (subscription?.billing_period === 'yearly') {
     const annual = yearly?.[plan];
     // Yearly is billed once at a discount; spread it over twelve months. When
     // Stripe has no yearly price we fall back to the monthly list price.
     if (typeof annual === 'number' && annual > 0) return annual / 12;
   }
-  return prices[plan];
+  return prices[plan] ?? 0;
 }
 
 function groupBy<T extends Row>(rows: T[], key: (row: T) => string | null | undefined) {
