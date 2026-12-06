@@ -167,3 +167,45 @@ test('batches answer only the requests', async () => {
   assert.equal(res.length, 1);
   assert.equal(res[0].id, 9);
 });
+
+test('plan_campaign draft shape becomes an executable PAUSED search plan', async () => {
+  const { buildLaunchPlan } = await import('../lib/launch/plan');
+  const { planCampaignTool } = await import('../lib/mcp/launch-tool');
+  const props = (planCampaignTool.inputSchema as any).properties;
+  assert.ok(props.ad_groups && props.daily_budget_sar && props.target_regions);
+  const draft = {
+    type: 'SEARCH',
+    objective: 'LEADS',
+    daily_budget_sar: 120,
+    bidding_strategy: 'MAXIMIZE_CLICKS',
+    target_regions: ['الرياض'],
+    landing_page: 'https://example-clinic.sa/teeth',
+    ad_groups: [
+      {
+        name: 'تنظيف الأسنان',
+        keywords: [
+          { text: 'تنظيف اسنان الرياض', match_type: 'PHRASE' },
+          { text: 'عيادة تنظيف اسنان', match_type: 'EXACT' },
+        ],
+        headlines: ['تنظيف أسنان في الرياض', 'عيادة أسنان قريبة منك', 'احجز موعدك اليوم', 'أطباء أسنان بخبرة', 'تنظيف وتلميع الأسنان'],
+        descriptions: ['تنظيف أسنان عند أطباء مختصين في الرياض. احجز موعدك بسهولة.', 'عيادة أسنان مجهزة في الرياض، تواصل معنا واحجز.'],
+      },
+    ],
+    negative_keywords: [{ text: 'وظائف', match_type: 'PHRASE' }],
+  };
+  const plan = buildLaunchPlan(draft, {
+    brief: 'حملة تنظيف أسنان في الرياض',
+    businessName: 'عيادة مثال',
+    sector: 'عيادة أسنان',
+    website: 'https://example-clinic.sa',
+    currency: 'SAR',
+    resolvedRegions: { 'الرياض': 'geoTargetConstants/1012088' },
+  });
+  assert.equal(plan.settings.status, 'PAUSED');
+  assert.equal(plan.type, 'SEARCH');
+  assert.equal(plan.budget.daily_sar, 120);
+  assert.equal(plan.ad_groups.length, 1);
+  assert.ok(plan.ad_groups[0].rsa, JSON.stringify(plan.removed_ar));
+  assert.deepEqual(plan.blockers, []);
+  assert.equal(plan.executable, true);
+});
