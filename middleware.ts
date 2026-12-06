@@ -27,7 +27,10 @@ export async function middleware(req: NextRequest) {
 
   const nonce = generateNonce();
   // Only the Arabic checkout page may talk to Stripe from the browser.
-  const csp = buildContentSecurityPolicy(nonce, { stripe: req.nextUrl.pathname === ARABIC_CHECKOUT_PATH });
+  const csp = buildContentSecurityPolicy(nonce, {
+    stripe: req.nextUrl.pathname === ARABIC_CHECKOUT_PATH,
+    oauthConsent: req.nextUrl.pathname === '/oauth/authorize',
+  });
 
   // Remember where a campaign visitor came from (utm_*, ttclid, gclid). It is
   // written on whatever response leaves this middleware, redirects included,

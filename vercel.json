@@ -47,6 +47,9 @@
     },
     "app/api/cron/partner-reconcile/route.ts": {
       "maxDuration": 60
+    },
+    "app/api/mcp/route.ts": {
+      "maxDuration": 300
     }
   },
   "crons": [

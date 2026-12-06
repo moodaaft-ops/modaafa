@@ -40,14 +40,23 @@ export type ContentSecurityPolicyOptions = {
    * Every other page keeps the closed policy.
    */
   stripe?: boolean;
+  /**
+   * The Claude connector's consent page (/oauth/authorize). Approving posts to
+   * our own /api/oauth/authorize, which answers with a redirect to the
+   * client's registered redirect URI (claude.ai, or a loopback address for
+   * desktop clients). Browsers check that redirect against form-action, so
+   * this one page allows any https target and loopback.
+   */
+  oauthConsent?: boolean;
 };
 
 export function buildContentSecurityPolicy(nonce: string, options: ContentSecurityPolicyOptions = {}): string {
   const stripe = options.stripe === true;
+  const oauthConsent = options.oauthConsent === true;
   return [
     "default-src 'self'",
     "base-uri 'self'",
-    "form-action 'self' https://accounts.google.com https://checkout.stripe.com",
+    `form-action 'self' https://accounts.google.com https://checkout.stripe.com${oauthConsent ? ' https: http://localhost:* http://127.0.0.1:*' : ''}`,
     "frame-ancestors 'none'",
     "object-src 'none'",
     // The host is only the fallback for browsers without 'strict-dynamic'; the
