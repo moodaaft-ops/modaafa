@@ -28,6 +28,7 @@ import {
 } from './context';
 import { getUserScopedClient } from './user-session';
 import { undoAction } from './rollback';
+import { planCampaignTool } from './launch-tool';
 
 export type McpCallContext = { userId: string; clientId: string; req: NextRequest };
 
@@ -555,6 +556,7 @@ export function buildTools(): McpTool[] {
     runAuditTool,
     listChangesTool,
     prepareChangeTool,
+    planCampaignTool,
     applyChangeTool,
     dismissChangeTool,
     appliedChangesTool,
