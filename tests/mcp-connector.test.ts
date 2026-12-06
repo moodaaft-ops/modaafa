@@ -221,3 +221,77 @@ test('connector return path: only our consent page, flags replaced not stacked',
   const url = connectorReturnUrl('/oauth/authorize?client_id=x&ads=connecting&ads_error=old', { ads: 'checked', ads_error: null });
   assert.equal(url, '/oauth/authorize?client_id=x&ads=checked');
 });
+
+test('keyword ideas: micros to currency, most searched first, trend kept', async () => {
+  const { parseKeywordIdeas } = await import('../lib/mcp/keyword-tool');
+  const rows = parseKeywordIdeas({
+    results: [
+      { text: 'b', keywordIdeaMetrics: { avgMonthlySearches: '90', competition: 'LOW', lowTopOfPageBidMicros: '1500000', highTopOfPageBidMicros: '4250000', monthlySearchVolumes: [{ monthlySearches: '10' }] } },
+      { text: 'a', keywordIdeaMetrics: { avgMonthlySearches: '1300', competition: 'HIGH' } },
+      { text: '  ', keywordIdeaMetrics: {} },
+    ],
+  });
+  assert.deepEqual(rows.map((r) => r.keyword), ['a', 'b']);
+  assert.equal(rows[1].top_of_page_bid_low, 1.5);
+  assert.equal(rows[1].top_of_page_bid_high, 4.25);
+  assert.deepEqual(rows[1].trend_last_12_months, [10]);
+  assert.equal(rows[0].top_of_page_bid_low, null);
+});
+
+test('account flags: spend without conversions outranks pending changes', async () => {
+  const { flagsFor, pctChange } = await import('../lib/mcp/overview-tool');
+  const flags = flagsFor({
+    thisWeek: { cost: 500, clicks: 100, impressions: 1000, conversions: 0, conversion_value: 0 },
+    lastWeek: { cost: 300, clicks: 80, impressions: 900, conversions: 6, conversion_value: 0 },
+    enabledCampaigns: 2,
+    pendingChanges: 3,
+    healthScore: 72,
+  });
+  assert.equal(flags[0].code, 'spend_no_conversions');
+  assert.ok(flags.some((f) => f.code === 'conversions_dropped'));
+  assert.ok(flags.some((f) => f.code === 'cost_jumped'));
+  assert.equal(flags[flags.length - 1].code, 'pending_changes');
+  assert.equal(pctChange(150, 100), 50);
+  assert.equal(pctChange(5, 0), null);
+});
+
+test('cards: card tools carry ui meta and structured content; the resource reads back', async () => {
+  const { structuredFor, uiMetaFor, UI_RESOURCE_URI } = await import('../lib/mcp/ui');
+  assert.equal(uiMetaFor('plan_campaign')?.ui.resourceUri, UI_RESOURCE_URI);
+  assert.equal(uiMetaFor('apply_change'), undefined);
+  assert.deepEqual(structuredFor('get_keyword_ideas', { ideas: [] }), { view: 'keywords', data: { ideas: [] } });
+  assert.equal(structuredFor('apply_change', { ok: 1 }), undefined);
+  const list: any = await handleMessage({ jsonrpc: '2.0', id: 20, method: 'resources/list' }, ctx, deps(false));
+  assert.equal(list.result.resources[0].uri, UI_RESOURCE_URI);
+  const read: any = await handleMessage({ jsonrpc: '2.0', id: 21, method: 'resources/read', params: { uri: UI_RESOURCE_URI } }, ctx, deps(false));
+  assert.equal(read.result.contents[0].mimeType, 'text/html;profile=mcp-app');
+  assert.match(read.result.contents[0].text, /ui\/initialize/);
+  const missing: any = await handleMessage({ jsonrpc: '2.0', id: 22, method: 'resources/read', params: { uri: 'ui://x' } }, ctx, deps(false));
+  assert.equal(missing.error.code, -32002);
+});
+
+test('usage summary: funnel counts each user once and errors are counted per code', async () => {
+  const { summarizeUsage } = await import('../lib/mcp/usage');
+  const now = Date.parse('2026-12-07T00:00:00Z');
+  const recent = '2026-12-06T10:00:00Z';
+  const out = summarizeUsage({
+    tokens: [
+      { user_id: 'a', created_at: '2026-12-01T00:00:00Z' },
+      { user_id: 'a', created_at: '2026-12-05T00:00:00Z' },
+      { user_id: 'b', created_at: '2026-12-02T00:00:00Z' },
+    ],
+    calls: [
+      { user_id: 'a', tool: 'run_audit', ok: true, error_code: null, created_at: recent },
+      { user_id: 'a', tool: 'apply_change', ok: true, error_code: null, created_at: recent },
+      { user_id: 'b', tool: 'apply_change', ok: false, error_code: 'subscription_required', created_at: recent },
+    ],
+    emails: new Map([['a', 'a@x.sa']]),
+    subscriptions: new Map([['a', { plan: 'starter', status: 'trialing' }]]),
+    now,
+  });
+  assert.equal(out.connectedUsers, 2);
+  assert.equal(out.active7d, 2);
+  assert.deepEqual(out.funnel.map((f) => f.count), [2, 2, 1, 0, 1, 1]);
+  assert.deepEqual(out.errors, [{ code: 'subscription_required', count: 1 }]);
+  assert.equal(out.errorRate30d, 33.3);
+});

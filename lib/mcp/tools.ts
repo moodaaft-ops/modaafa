@@ -29,6 +29,9 @@ import {
 import { getUserScopedClient } from './user-session';
 import { undoAction } from './rollback';
 import { planCampaignTool } from './launch-tool';
+import { keywordIdeasTool } from './keyword-tool';
+import { accountsOverviewTool, weeklyReportTool } from './overview-tool';
+import { startSubscriptionTool } from './billing-tool';
 
 export type McpCallContext = { userId: string; clientId: string; req: NextRequest };
 
@@ -547,8 +550,12 @@ export function buildTools(): McpTool[] {
   return [
     listAccountsTool,
     selectAccountTool,
+    accountsOverviewTool,
+    weeklyReportTool,
     subscriptionTool,
+    startSubscriptionTool,
     performanceTool,
+    keywordIdeasTool,
     ...JARVIS_READ_TOOLS.map(wrapReadTool),
     historyTool,
     playbookTool,

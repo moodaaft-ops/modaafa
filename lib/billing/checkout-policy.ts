@@ -62,6 +62,10 @@ export const TRIAL_DAYS = 14;
 export const ONBOARDING_CHECKOUT_RETURN = 'onboarding';
 export const ONBOARDING_CHECKOUT_SUCCESS_PATH = '/onboarding/first-audit?subscribed=1';
 
+/** Checkout started from the Claude connector (start_subscription). */
+export const CLAUDE_CHECKOUT_RETURN = 'claude';
+export const CLAUDE_CHECKOUT_SUCCESS_PATH = '/claude/subscribed';
+
 /**
  * Stable, non-reversible key for the durable trial ledger.
  *

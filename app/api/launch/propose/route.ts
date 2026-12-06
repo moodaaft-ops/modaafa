@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
     supabase,
     userId: user.id,
     customerId,
-    select: 'id, customer_id, currency_code, refresh_token_encrypted, manager_id, businesses(name, sector, website, phone, monthly_budget)',
+    select: 'id, customer_id, currency_code, refresh_token_encrypted, manager_id, businesses(name, sector, website, monthly_budget)',
   });
   if (!account) return NextResponse.json({ error: 'account_not_found' }, { status: 404 });
 
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
         businessName: business.name ?? null,
         sector: business.sector ?? null,
         website: business.website ?? null,
-        phone: business.phone ?? null,
+        phone: null,
         monthlyBudgetSar: Number.isFinite(Number(business.monthly_budget)) ? Number(business.monthly_budget) : null,
         currency: (account as any).currency_code ?? null,
         signals: builderSignals,

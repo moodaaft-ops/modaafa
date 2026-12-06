@@ -157,7 +157,7 @@ export const planCampaignTool: McpTool = {
     const admin = createAdminClient();
     const { data: business } = await admin
       .from('businesses')
-      .select('name, sector, website, phone, monthly_budget')
+      .select('name, sector, website, monthly_budget')
       .eq('user_id', ctx.userId)
       .order('created_at', { ascending: false })
       .limit(1)
@@ -190,7 +190,7 @@ export const planCampaignTool: McpTool = {
         businessName: business?.name ?? null,
         sector: business?.sector ?? null,
         website: business?.website ?? null,
-        phone: business?.phone ?? null,
+        phone: typeof args.phone === 'string' ? args.phone : null,
         monthlyBudgetSar: Number.isFinite(monthly) && monthly > 0 ? monthly : null,
         currency: account.currency_code ?? null,
         signals,
