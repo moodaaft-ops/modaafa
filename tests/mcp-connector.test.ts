@@ -209,3 +209,15 @@ test('plan_campaign draft shape becomes an executable PAUSED search plan', async
   assert.deepEqual(plan.blockers, []);
   assert.equal(plan.executable, true);
 });
+
+test('connector return path: only our consent page, flags replaced not stacked', async () => {
+  const { isConnectorReturnPath, connectorReturnUrl } = await import('../lib/mcp/connector-return');
+  assert.equal(isConnectorReturnPath('/oauth/authorize?client_id=x&state=y'), true);
+  assert.equal(isConnectorReturnPath('/dashboard'), false);
+  assert.equal(isConnectorReturnPath('//evil.example/oauth/authorize?x'), false);
+  assert.equal(isConnectorReturnPath('https://evil.example/oauth/authorize?x'), false);
+  assert.equal(isConnectorReturnPath('/oauth/authorize?' + 'a'.repeat(4000)), false);
+  assert.equal(isConnectorReturnPath(null), false);
+  const url = connectorReturnUrl('/oauth/authorize?client_id=x&ads=connecting&ads_error=old', { ads: 'checked', ads_error: null });
+  assert.equal(url, '/oauth/authorize?client_id=x&ads=checked');
+});

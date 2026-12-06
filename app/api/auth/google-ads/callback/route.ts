@@ -9,6 +9,7 @@ import { validateGoogleAdsOAuthState } from '@/lib/auth/oauth-state-validation';
 import { runConnectJob, startConnectJob } from '@/lib/onboarding/connect-job';
 import { handleProvisioningConnect } from '@/lib/provisioning/connect-callback';
 import { provisioningMccId } from '@/lib/provisioning/flag';
+import { connectorReturnRedirect } from '@/lib/mcp/connector-return';
 
 // The background half (after()) shares this budget. The preparing screen
 // treats a job still running past CONNECT_TIMEOUT_MS as killed.
@@ -38,11 +39,15 @@ export async function GET(req: NextRequest) {
   const error = url.searchParams.get('error');
 
   if (error) {
+    const back = connectorReturnRedirect(req, { ok: false, error });
+    if (back) return back;
     const errorUrl = new URL('/onboarding/connect', req.url);
     errorUrl.searchParams.set('error', error);
     return NextResponse.redirect(errorUrl);
   }
   if (!code || !state) {
+    const back = connectorReturnRedirect(req, { ok: false, error: 'missing_params' });
+    if (back) return back;
     return NextResponse.redirect(new URL('/onboarding/connect?error=missing_params', req.url));
   }
 
@@ -97,6 +102,11 @@ export async function GET(req: NextRequest) {
   });
   if (!stateValidation.accepted) {
       console.warn(`Google Ads OAuth state rejected (server: ${serverStateResult})`);
+      const back = connectorReturnRedirect(req, { ok: false, error: stateValidation.error });
+      if (back) {
+        back.cookies.delete(GOOGLE_ADS_OAUTH_STATE_COOKIE);
+        return back;
+      }
       const res = NextResponse.redirect(
         new URL(`/onboarding/connect?error=${stateValidation.error}`, req.url)
       );
@@ -148,7 +158,9 @@ export async function GET(req: NextRequest) {
     // untrusted_time: no server-side state time to order by and a recent job
     // exists, so fail closed and ask for a fresh link instead of guessing.
     const target = started.reason === 'stale' ? '/onboarding/preparing' : '/onboarding/connect?error=restart_link';
-    const res = NextResponse.redirect(new URL(target, req.url));
+    const res =
+      connectorReturnRedirect(req, started.reason === 'stale' ? { ok: true } : { ok: false, error: 'restart_link' }) ??
+      NextResponse.redirect(new URL(target, req.url));
     res.cookies.delete(GOOGLE_ADS_OAUTH_STATE_COOKIE);
     return res;
   }
@@ -170,13 +182,14 @@ export async function GET(req: NextRequest) {
     })
   );
 
-  const res = NextResponse.redirect(new URL('/onboarding/preparing', req.url));
+  const res = connectorReturnRedirect(req, { ok: true }) ?? NextResponse.redirect(new URL('/onboarding/preparing', req.url));
   res.cookies.delete(GOOGLE_ADS_OAUTH_STATE_COOKIE);
   return res;
 }
 
 function failureRedirect(req: NextRequest, path: string) {
-  const res = NextResponse.redirect(new URL(path, req.url));
+  const code = new URL(path, req.url).searchParams.get('error') ?? 'connect_failed';
+  const res = connectorReturnRedirect(req, { ok: false, error: code }) ?? NextResponse.redirect(new URL(path, req.url));
   // The state was consumed above; a stale cookie must not stay replayable.
   res.cookies.delete(GOOGLE_ADS_OAUTH_STATE_COOKIE);
   return res;
