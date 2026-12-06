@@ -7,6 +7,8 @@ import {
 import { createAdminClient, createServerClient } from '@/lib/supabase/server';
 import {
   ONBOARDING_CHECKOUT_RETURN,
+  CLAUDE_CHECKOUT_RETURN,
+  CLAUDE_CHECKOUT_SUCCESS_PATH,
   ONBOARDING_CHECKOUT_SUCCESS_PATH,
   recordTrialGrant,
 } from '@/lib/billing/checkout-policy';
@@ -142,9 +144,12 @@ export async function GET(req: NextRequest) {
       return billingError(req, trialGuards.error, undefined, fromOnboarding ? '/onboarding/trial' : '/billing');
     }
 
+    const fromClaude = req.nextUrl.searchParams.get('return_to') === CLAUDE_CHECKOUT_RETURN;
     const successPath = fromOnboarding
       ? ONBOARDING_CHECKOUT_SUCCESS_PATH
-      : '/dashboard?subscribed=1';
+      : fromClaude
+        ? CLAUDE_CHECKOUT_SUCCESS_PATH
+        : '/dashboard?subscribed=1';
     return NextResponse.redirect(new URL(successPath, req.url));
   } catch (error) {
     if (error instanceof LiveSubscriptionConflictError) {

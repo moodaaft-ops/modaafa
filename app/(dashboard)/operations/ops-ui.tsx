@@ -15,7 +15,7 @@ export function OpsTabs({
   active,
   updatedAt,
 }: {
-  active: 'overview' | 'customers' | 'costs' | 'signals' | 'provisioning' | 'partners' | 'handoff' | 'shadow';
+  active: 'overview' | 'customers' | 'costs' | 'signals' | 'provisioning' | 'partners' | 'handoff' | 'shadow' | 'connector';
   updatedAt: string;
 }) {
   const tabs = [
@@ -25,6 +25,7 @@ export function OpsTabs({
     { key: 'signals', href: '/operations/onboarding-signals', label: 'قراءة الحساب' },
     { key: 'provisioning', href: '/operations/provisioning', label: 'فتح الحسابات' },
     { key: 'partners', href: '/operations/partners', label: 'الشركاء' },
+    { key: 'connector', href: '/operations/connector', label: 'تطبيق كلود' },
     // Both tabs exist only while their flag is on.
     ...(agencyHandoffEnabled() ? [{ key: 'handoff', href: '/operations/handoff', label: 'يبون فريق' }] : []),
     ...(shadowModeEnabled() ? [{ key: 'shadow', href: '/operations/shadow', label: 'وضع الظل' }] : []),
