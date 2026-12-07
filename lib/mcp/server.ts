@@ -1,6 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/server';
 import { JARVIS_CORE_RULES_AR, loadPlaybookIndex } from '@/lib/jarvis/playbook';
 import { McpUserError, subscriptionFor } from './context';
+import { callMeta } from './call-meta';
 import { buildTools, BILLING_URL, type McpCallContext, type McpTool } from './tools';
 import { structuredFor, UI_RESOURCE, UI_RESOURCE_URI, uiMetaFor, uiResourceContents } from './ui';
 
@@ -65,15 +66,43 @@ function textResult(payload: unknown, isError = false, structuredContent?: Recor
   };
 }
 
-async function logCall(ctx: McpCallContext, tool: string, ok: boolean, errorCode: string | null, startedAt: number) {
+async function logCall(
+  ctx: McpCallContext,
+  tool: string,
+  ok: boolean,
+  errorCode: string | null,
+  startedAt: number,
+  extra?: { args?: unknown; payload?: unknown }
+) {
   try {
-    await createAdminClient().from('mcp_tool_calls').insert({
+    const admin = createAdminClient();
+    const meta = callMeta(extra?.args, extra?.payload);
+    let customerId = meta.customerId;
+    let actionType = meta.actionType;
+    // Changes are addressed by recommendation id: look up which account and which kind.
+    if (meta.recommendationId && (!customerId || !actionType)) {
+      const { data: rec } = await admin
+        .from('recommendations')
+        .select('account_id, action_payload')
+        .eq('id', meta.recommendationId)
+        .maybeSingle();
+      if (rec) {
+        actionType = actionType ?? (typeof rec.action_payload?.operation === 'string' ? rec.action_payload.operation.slice(0, 60) : null);
+        if (!customerId && rec.account_id) {
+          const { data: account } = await admin.from('google_ads_accounts').select('customer_id').eq('id', rec.account_id).maybeSingle();
+          customerId = account?.customer_id ? String(account.customer_id).replace(/\D/g, '').slice(0, 10) || null : null;
+        }
+      }
+    }
+    await admin.from('mcp_tool_calls').insert({
       user_id: ctx.userId,
       client_id: ctx.clientId,
       tool: tool.slice(0, 80),
       ok,
       error_code: errorCode?.slice(0, 80) ?? null,
       duration_ms: Date.now() - startedAt,
+      customer_id: customerId,
+      action_type: actionType,
     });
   } catch {
     // logging never breaks a call
@@ -114,11 +143,11 @@ export async function callTool(name: string, args: unknown, ctx: McpCallContext,
     }
     const safeArgs = args && typeof args === 'object' && !Array.isArray(args) ? (args as Record<string, unknown>) : {};
     const payload = await tool.run(safeArgs, ctx);
-    await log(ctx, tool.name, true, null, startedAt);
+    await log(ctx, tool.name, true, null, startedAt, { args: safeArgs, payload });
     return { result: textResult(payload, false, structuredFor(tool.name, payload)) };
   } catch (error) {
     if (error instanceof McpUserError) {
-      await log(ctx, tool.name, false, error.code, startedAt);
+      await log(ctx, tool.name, false, error.code, startedAt, { args });
       const body = { error: error.code, message_ar: error.messageAr };
       return { result: textResult(body, true, structuredFor(tool.name, body)) };
     }

@@ -1,5 +1,7 @@
 import { requireOperatorPage } from '@/lib/platform/operator-page';
+import Link from 'next/link';
 import { loadConnectorUsage } from '@/lib/mcp/usage';
+import { loadConnectorDashboard } from '@/lib/mcp/dashboard';
 import { formatNumberAr, timeAgoAr } from '@/lib/utils';
 import { OpsTabs, SectionHead } from '../ops-ui';
 import { riyadhTime } from '../format';
@@ -19,11 +21,17 @@ const TOOL_AR: Record<string, string> = {
   apply_change: 'تنفيذ تعديل',
   undo_change: 'تراجع',
   start_subscription: 'رابط اشتراك',
+  dismiss_change: 'تجاهل توصية',
+  select_account: 'اختيار حساب',
+  list_changes: 'قائمة التعديلات',
+  list_applied_changes: 'التعديلات المنفذة',
 };
 
 export default async function ConnectorUsagePage() {
   await requireOperatorPage('/operations/connector');
-  const usage = await loadConnectorUsage();
+  const [usage, dash] = await Promise.all([loadConnectorUsage(), loadConnectorDashboard()]);
+  const { health, changes, revenue, accountNames } = dash;
+  const maxDay = Math.max(1, ...health.daily.map((d) => d.calls));
   const top = usage.funnel[0]?.count || 0;
 
   return (
@@ -35,6 +43,98 @@ export default async function ConnectorUsagePage() {
           <Stat label="استخدموه آخر 7 أيام" value={usage.active7d} />
           <Stat label="استدعاءات آخر 30 يوم" value={usage.calls30d} />
           <Stat label="نسبة الأخطاء" value={`${usage.errorRate30d}%`} />
+        </section>
+
+        <section>
+          <SectionHead title="الإيرادات والاشتراكات" note="تقدير من قاعدة البيانات للي ربطوا التطبيق، والمرجع الدقيق Stripe" />
+          <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+            <Stat label="مدفوع فعلياً" value={revenue.paying} />
+            <Stat label="في التجربة" value={revenue.trialing} />
+            <Stat label="متعثر الدفع" value={revenue.pastDue} />
+            <Stat label="ألغوا آخر 30 يوم" value={revenue.canceled30d} />
+            <Stat label="إيراد باقة كلود الشهري (ريال)" value={revenue.claudeMrrSar} />
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            {revenue.trialToPaidPct === null ? 'ما فيه أحد حسم قراره بعد بين الدفع والإلغاء.' : `من حسم قراره: ${revenue.trialToPaidPct}% دفعوا.`}
+            {' '}الرقم الشهري يحسب 149 ريال لكل مشترك، بدون الحسابات الإضافية (49 ريال).
+          </p>
+        </section>
+
+        <section>
+          <SectionHead title="صحة التشغيل" note="الخطأ هنا يعني عطل عندنا، وأخطاء العميل مثل الاشتراك أو رقم غلط ما تنحسب" />
+          <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Stat label="طلبات آخر 24 ساعة" value={health.calls24h} />
+            <Stat label="أعطال آخر 24 ساعة" value={health.faults24h} />
+            <Stat label="نسبة الأعطال" value={`${health.faultRate24h}%`} />
+            <Stat label="زمن الاستجابة (وسيط / 95%)" value={health.p50Ms === null ? '-' : `${formatNumberAr(health.p50Ms)} / ${formatNumberAr(health.p95Ms ?? 0)} م.ث`} />
+          </div>
+          <div className="mt-5 flex h-28 items-end gap-1" role="img" aria-label="الطلبات اليومية آخر 30 يوم">
+            {health.daily.map((d) => (
+              <div key={d.day} className="flex h-full flex-1 flex-col justify-end" title={`${d.day}: ${d.calls} طلب، ${d.faults} عطل، ${d.newUsers} ربط جديد`}>
+                <div className="w-full bg-danger" style={{ height: `${Math.round((d.faults / maxDay) * 100)}%` }} />
+                <div className="w-full bg-foreground" style={{ height: `${Math.round(((d.calls - d.faults) / maxDay) * 100)}%` }} />
+              </div>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">آخر 30 يوم، الأسود طلبات سليمة والأحمر أعطال.</p>
+          {health.slowTools.length > 0 ? (
+            <table className="mt-4 w-full max-w-xl text-sm">
+              <caption className="pb-1 text-right text-xs text-muted-foreground">الأدوات الأبطأ آخر 7 أيام (95%)</caption>
+              <tbody>
+                {health.slowTools.map((t) => (
+                  <tr key={t.tool} className="border-b border-border">
+                    <td className="py-2">{TOOL_AR[t.tool] ?? t.tool}</td>
+                    <td className="py-2 text-left tabular-nums">{formatNumberAr(t.p95Ms)} م.ث</td>
+                    <td className="py-2 text-left tabular-nums text-muted-foreground">{formatNumberAr(t.calls)} طلب</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : null}
+        </section>
+
+        <section>
+          <SectionHead title="نتائج التعديلات على الحسابات" note="آخر 30 يوم" />
+          <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Stat label="تعديلات جُهزت" value={changes.prepared30d} />
+            <Stat label="تعديلات نُفذت" value={changes.applied30d} />
+            <Stat label="رفضتها قوقل أو حدود الأمان" value={changes.applyFailed30d} />
+            <Stat label="تراجع عنها" value={changes.undone30d} />
+          </div>
+          <div className="mt-5 grid gap-8 lg:grid-cols-2">
+            <table className="w-full text-sm">
+              <caption className="pb-1 text-right text-xs text-muted-foreground">حسب نوع التعديل</caption>
+              <tbody>
+                {changes.byType.length === 0 ? (
+                  <tr><td className="py-2 text-muted-foreground">ما نُفذ شي بعد</td></tr>
+                ) : (
+                  changes.byType.map((t) => (
+                    <tr key={t.type} className="border-b border-border">
+                      <td className="py-2 font-mono text-xs" dir="ltr">{t.type}</td>
+                      <td className="py-2 text-left tabular-nums">{formatNumberAr(t.applied)}</td>
+                      <td className="py-2 text-left tabular-nums text-danger">{t.failed ? formatNumberAr(t.failed) : ''}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+            <table className="w-full text-sm">
+              <caption className="pb-1 text-right text-xs text-muted-foreground">أكثر الحسابات نشاطاً</caption>
+              <tbody>
+                {changes.byAccount.length === 0 ? (
+                  <tr><td className="py-2 text-muted-foreground">الطلبات الجاية تظهر هنا، التسجيل بالحساب بدأ مع هذا التحديث</td></tr>
+                ) : (
+                  changes.byAccount.map((a) => (
+                    <tr key={a.customerId} className="border-b border-border">
+                      <td className="py-2">{accountNames[a.customerId] ?? a.customerId}</td>
+                      <td className="py-2 text-left tabular-nums">{formatNumberAr(a.calls)} طلب</td>
+                      <td className="py-2 text-left tabular-nums text-muted-foreground">{a.applied ? `${formatNumberAr(a.applied)} نُفذ` : ''}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <section>
@@ -103,7 +203,7 @@ export default async function ConnectorUsagePage() {
               <tbody>
                 {usage.users.slice(0, 200).map((u) => (
                   <tr key={u.userId} className="border-b border-border">
-                    <td className="py-2" dir="ltr">{u.email ?? u.userId.slice(0, 8)}</td>
+                    <td className="py-2" dir="ltr"><Link href={`/operations/connector/${u.userId}`} className="underline-offset-4 hover:underline">{u.email ?? u.userId.slice(0, 8)}</Link></td>
                     <td className="py-2 text-muted-foreground">{timeAgoAr(u.connectedAt)}</td>
                     <td className="py-2 text-muted-foreground">{u.lastCallAt ? timeAgoAr(u.lastCallAt) : 'ما استخدمه'}</td>
                     <td className="py-2 tabular-nums">{formatNumberAr(u.calls30d)}</td>
