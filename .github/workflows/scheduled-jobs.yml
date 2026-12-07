@@ -6,6 +6,8 @@ on:
     - cron: '47 * * * *'
     - cron: '7,27 * * * *'
     - cron: '9 * * * *'
+    # Connector health alert: every 30 minutes.
+    - cron: '13,43 * * * *'
     # Morning guard: 05:30 Riyadh, plus a safety slot an hour later (GitHub drops scheduled triggers).
     - cron: '30 2 * * *'
     - cron: '40 3 * * *'
@@ -148,3 +150,22 @@ jobs:
             --retry 1 --retry-all-errors --max-time 290 \
             -H "Authorization: Bearer $CRON_SECRET" \
             https://ai.modaafa.com/api/cron/monthly-review
+
+  connector-health:
+    # Instant alert when platform faults rise in the Claude/ChatGPT connector.
+    # Reads only tool names and error codes; mails OPS_ALERT_EMAIL at most once per 3 h per fault family.
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '13,43 * * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check connector health
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          test -n "$CRON_SECRET"
+          code=$(curl --silent --show-error --max-time 50 -o body.json -w '%{http_code}' \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            https://ai.modaafa.com/api/cron/connector-health)
+          cat body.json; echo
+          if [ "$code" = "200" ] || [ "$code" = "409" ]; then exit 0; fi
+          exit 1

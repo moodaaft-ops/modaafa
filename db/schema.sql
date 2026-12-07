@@ -1292,3 +1292,9 @@ CREATE TABLE IF NOT EXISTS public.mcp_connector_grants (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE public.mcp_connector_grants ENABLE ROW LEVEL SECURITY;
+
+-- 20261209_mcp_dashboard: account and change type per connector call
+ALTER TABLE public.mcp_tool_calls ADD COLUMN IF NOT EXISTS customer_id TEXT;
+ALTER TABLE public.mcp_tool_calls ADD COLUMN IF NOT EXISTS action_type TEXT;
+CREATE INDEX IF NOT EXISTS mcp_tool_calls_created_idx ON public.mcp_tool_calls (created_at DESC);
+CREATE INDEX IF NOT EXISTS mcp_tool_calls_customer_idx ON public.mcp_tool_calls (customer_id, created_at DESC) WHERE customer_id IS NOT NULL;
