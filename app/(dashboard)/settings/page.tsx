@@ -14,6 +14,7 @@ import { getPlatformReadiness, readinessSummary } from '@/lib/platform/readiness
 import { isModaafaOperator } from '@/lib/platform/operators';
 import { PendingSubmitButton } from '@/lib/ui/pending-submit-button';
 import { ConnectionsSection } from './connections-section';
+import { ConnectorAccountsSection } from './connector-accounts-section';
 import { CARD, CalmHeading, CalmNote, CalmPage, CalmTitle, FIELD, StatusWord, pill } from '../calm-page';
 
 const deleteErrors: Record<string, string> = {
@@ -43,7 +44,7 @@ export const metadata = {
 export default async function SettingsPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ phone?: string; delete_error?: string; rename_error?: string; renamed?: string; extra?: string; feature?: string; store?: string; platform?: string }>;
+  searchParams?: Promise<{ connector?: string; phone?: string; delete_error?: string; rename_error?: string; renamed?: string; extra?: string; feature?: string; store?: string; platform?: string }>;
 }) {
   const params = await searchParams;
   const { user } = await getRequestAuthContext();
@@ -74,6 +75,7 @@ export default async function SettingsPage({
       )}
 
       <MerchantPhoneSection businessId={business?.id} outcome={params?.phone} />
+      <ConnectorAccountsSection userId={user.id} outcome={params?.connector} />
 
       {/* Linked accounts: the part of this page people actually use. */}
       <section className="mt-8" aria-labelledby="accounts-title">

@@ -3,6 +3,9 @@ import { redirect } from 'next/navigation';
 import { getRequestAuthContext } from '@/lib/supabase/server';
 import { validateAuthorizeRequest } from '@/lib/mcp/oauth';
 import { listAccounts } from '@/lib/mcp/context';
+import { loadGrant } from '@/lib/mcp/grants';
+import { googleAdsAccountDisplayName, formatGoogleAdsCustomerId } from '@/lib/accounts/display';
+import { normalizeCustomerId } from '@/lib/accounts/selection';
 import { connectorReturnUrl } from '@/lib/mcp/connector-return';
 import { AdsProgress } from './ads-progress';
 import { LogoLockup } from '@/lib/ui/logo';
@@ -18,6 +21,7 @@ const FATAL_AR: Record<string, string> = {
 
 const ADS_ERROR_AR: Record<string, string> = {
   access_denied: 'ما تمت الموافقة في صفحة قوقل. تقدر تحاول مرة ثانية.',
+  pick_one: 'اختار حساب واحد على الأقل عشان يقدر يشتغل عليه.',
   timeout: 'ربط الحساب أخذ وقت أطول من المتوقع. جرّب مرة ثانية.',
 };
 
@@ -47,7 +51,9 @@ export default async function AuthorizePage({ searchParams }: Props) {
   for (const key of OAUTH_KEYS) if (params[key]) oauthParams[key] = params[key];
   const selfPath = '/oauth/authorize?' + new URLSearchParams(oauthParams);
 
-  const { accounts } = await listAccounts(user!.id).catch(() => ({ accounts: [] as unknown[] }));
+  const listed = await listAccounts(user!.id, { ignoreGrant: true }).catch(() => ({ accounts: [] as Awaited<ReturnType<typeof listAccounts>>['accounts'] }));
+  const accounts = listed.accounts;
+  const previous = await loadGrant(user!.id).catch(() => null);
   const hasAccount = accounts.length > 0;
   const connecting = !hasAccount && params.ads === 'connecting';
   const checkedNone = !hasAccount && params.ads === 'checked';
@@ -82,14 +88,30 @@ export default async function AuthorizePage({ searchParams }: Props) {
           )}
         </section>
       ) : (
-        <p className="mt-4 text-sm text-foreground">
-          {accounts.length === 1 ? 'حساب إعلانات واحد مربوط وجاهز.' : `${accounts.length} حسابات إعلانات مربوطة وجاهزة.`}
-        </p>
+        <section className="mt-5">
+          <h2 className="text-base font-bold text-foreground">اختار الحسابات اللي يشوفها ويشتغل عليها</h2>
+          <p className="mt-1 text-xs leading-6 text-muted-foreground">
+            الحسابات اللي ما تختارها ما يشوفها ولا يقرأ منها. تقدر تغيّرها بعدين من الإعدادات.
+          </p>
+          {adsError ? <p className="mt-2 text-sm text-danger">{adsError}</p> : null}
+          <div className="mt-3 max-h-64 space-y-2 overflow-y-auto rounded-xl border border-border p-2">
+            {accounts.map((account) => {
+              const id = normalizeCustomerId(account.customer_id);
+              return (
+                <label key={account.id} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-surface">
+                  <input type="checkbox" form="consent" name="account" value={id} defaultChecked={previous?.has(id) ?? false} className="size-4" />
+                  <span className="flex-1">{googleAdsAccountDisplayName(account) || 'حساب بدون اسم'}</span>
+                  <span dir="ltr" className="text-xs text-muted-foreground">{formatGoogleAdsCustomerId(account.customer_id)}</span>
+                </label>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {!hasAccount ? <p className="mt-6 text-xs font-semibold text-muted-foreground">الخطوة ٢ من ٢</p> : null}
       <ul className="mt-3 space-y-2 text-sm leading-7 text-foreground">
-        <li>يقرأ حسابات قوقل أدس المربوطة في مُضاعِف وأداءها</li>
+        <li>يقرأ الحسابات اللي تختارها وأداءها</li>
         <li>يشغّل الفحص ويجهّز تعديلات وحملات تنتظر موافقتك</li>
         <li>ينفّذ اللي توافق عليه، ويتراجع عنه لو طلبت</li>
       </ul>
@@ -97,7 +119,7 @@ export default async function AuthorizePage({ searchParams }: Props) {
         ما يقدر يغيّر شي في حسابك بدون ما توافق عليه في المحادثة، وتقدر تلغي الربط من إعدادات Claude متى ما بغيت. بعد
         الموافقة بنرجعك إلى <span dir="ltr">{redirectHost}</span>
       </p>
-      <form method="post" action="/api/oauth/authorize" className="mt-6 flex gap-3">
+      <form id="consent" method="post" action="/api/oauth/authorize" className="mt-6 flex gap-3">
         {Object.entries(oauthParams).map(([key, value]) => (
           <input key={key} type="hidden" name={key} value={value} />
         ))}

@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@/lib/supabase/server';
 import { isSameOriginRequest } from '@/lib/security/origin';
+import { listAccounts } from '@/lib/mcp/context';
+import { saveGrant } from '@/lib/mcp/grants';
+import { normalizeCustomerId } from '@/lib/accounts/selection';
 import { appOrigin, issueAuthorizationCode, redirectWith, validateAuthorizeRequest } from '@/lib/mcp/oauth';
 
 /** The consent form on /oauth/authorize posts here. */
@@ -35,6 +38,21 @@ export async function POST(req: NextRequest) {
   const iss = appOrigin(new URL(req.url).origin);
   if (params.decision !== 'approve') {
     return NextResponse.redirect(redirectWith(request.redirectUri, { error: 'access_denied', state: request.state, iss }), 303);
+  }
+  // The user picks which ad accounts the app may see. Only accounts that are
+  // really theirs count; with accounts linked, at least one must be chosen.
+  const { accounts } = await listAccounts(user.id, { ignoreGrant: true });
+  if (accounts.length > 0) {
+    const owned = new Set(accounts.map((a) => normalizeCustomerId(a.customer_id)));
+    const chosen = form.getAll('account').map((v) => normalizeCustomerId(String(v))).filter((id) => owned.has(id));
+    if (chosen.length === 0) {
+      const back = new URLSearchParams(params);
+      back.delete('decision');
+      back.delete('account');
+      back.set('ads_error', 'pick_one');
+      return NextResponse.redirect(new URL('/oauth/authorize?' + back, req.url), 303);
+    }
+    await saveGrant(user.id, chosen);
   }
   const code = await issueAuthorizationCode({
     clientId: request.client.client_id,

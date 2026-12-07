@@ -295,3 +295,14 @@ test('usage summary: funnel counts each user once and errors are counted per cod
   assert.deepEqual(out.errors, [{ code: 'subscription_required', count: 1 }]);
   assert.equal(out.errorRate30d, 33.3);
 });
+
+test('account grants: no saved choice keeps all, a saved choice keeps only its accounts', async () => {
+  const { filterByGrant } = await import('../lib/mcp/grants');
+  const rows = [{ customer_id: '111-111-1111' }, { customer_id: '2222222222' }, { customer_id: '3333333333' }];
+  assert.equal(filterByGrant(rows, null).length, 3);
+  assert.deepEqual(
+    filterByGrant(rows, new Set(['1111111111', '3333333333'])).map((r) => r.customer_id),
+    ['111-111-1111', '3333333333']
+  );
+  assert.equal(filterByGrant(rows, new Set()).length, 0);
+});

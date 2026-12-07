@@ -1285,3 +1285,10 @@ revoke all on table public.provisioning_credentials from public, anon, authentic
 grant select, insert, update on table public.provisioning_credentials to service_role;
 -- No policy on purpose: RLS on with no policy means no browser role sees a row.
 
+
+CREATE TABLE IF NOT EXISTS public.mcp_connector_grants (
+  user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  customer_ids text[] NOT NULL DEFAULT '{}',
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.mcp_connector_grants ENABLE ROW LEVEL SECURITY;
