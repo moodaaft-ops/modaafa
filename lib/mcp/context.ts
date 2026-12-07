@@ -4,6 +4,7 @@ import { getConfiguredGoogleAdsManagerIds, getCustomer } from '@/lib/google-ads/
 import { getUserBusinessWithClient, normalizeCustomerId } from '@/lib/accounts/selection';
 import { getSubscriptionAccess } from '@/lib/billing/entitlements';
 import { hasProductAccess } from '@/lib/billing/access-gate';
+import { filterByGrant, loadGrant } from './grants';
 import { EvidenceRegistry } from '@/lib/jarvis/evidence';
 import type { EvidenceRow, ToolContext } from '@/lib/jarvis/tools';
 
@@ -42,7 +43,7 @@ export async function loadBusiness(userId: string): Promise<McpBusiness | null> 
   return (business as McpBusiness | null) ?? null;
 }
 
-export async function listAccounts(userId: string) {
+export async function listAccounts(userId: string, opts: { ignoreGrant?: boolean } = {}) {
   const business = await loadBusiness(userId);
   if (!business) return { business: null, accounts: [] as McpAccount[], selected: null as McpAccount | null };
   const managers = new Set(getConfiguredGoogleAdsManagerIds().map((id) => normalizeCustomerId(id)));
@@ -54,8 +55,10 @@ export async function listAccounts(userId: string) {
     .not('is_manager', 'is', true)
     .order('linked_at', { ascending: false })
     .limit(200);
-  const accounts = ((data ?? []) as Array<McpAccount & { is_manager?: boolean }>).filter(
-    (row) => !managers.has(normalizeCustomerId(row.customer_id))
+  const grant = opts.ignoreGrant ? null : await loadGrant(userId);
+  const accounts = filterByGrant(
+    ((data ?? []) as Array<McpAccount & { is_manager?: boolean }>).filter((row) => !managers.has(normalizeCustomerId(row.customer_id))),
+    grant
   );
   const wanted = normalizeCustomerId(business.selected_google_ads_customer_id ?? '');
   const selected = accounts.find((a) => normalizeCustomerId(a.customer_id) === wanted) ?? accounts[0] ?? null;
@@ -81,7 +84,7 @@ export async function resolveAccount(userId: string, customerId?: unknown) {
   if (accounts.length === 0) {
     throw new McpUserError(
       'no_account',
-      'ما فيه حساب إعلانات قوقل مربوط. افتح ai.modaafa.com واربط حسابك من الإعداد، وبعدها ارجع هنا.'
+      'ما فيه حساب إعلانات مسموح لهذا التطبيق. افتح ai.modaafa.com/settings واختار الحسابات اللي تبيه يشتغل عليها، وبعدها ارجع هنا.'
     );
   }
   let account = selected;
