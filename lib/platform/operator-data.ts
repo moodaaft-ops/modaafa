@@ -83,6 +83,7 @@ export async function loadPlanPrices(): Promise<Pick<OperatorDataset, 'monthlyPr
       starter: live?.starter?.monthly?.amount ?? FALLBACK_MONTHLY_PRICES.starter,
       growth: live?.growth?.monthly?.amount ?? FALLBACK_MONTHLY_PRICES.growth,
       pro: live?.pro?.monthly?.amount ?? FALLBACK_MONTHLY_PRICES.pro,
+      claude: live?.claude?.monthly?.amount ?? 149,
     },
     yearlyPrices: {
       starter: live?.starter?.yearly?.amount ?? null,

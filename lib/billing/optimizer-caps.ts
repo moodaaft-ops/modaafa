@@ -20,6 +20,7 @@ export const OPTIMIZER_ACCOUNTS_PER_PLAN: Record<OptimizerPlan, number> = {
   starter: 3,
   growth: 10,
   pro: 50,
+  claude: 1,
 };
 
 /**

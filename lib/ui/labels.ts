@@ -2,6 +2,7 @@ const PLAN_LABELS: Record<string, string> = {
   starter: 'البداية',
   growth: 'النمو',
   pro: 'الاحتراف',
+  claude: 'مُضاعِف لكلود',
 };
 
 const SUBSCRIPTION_STATUS_LABELS: Record<string, string> = {

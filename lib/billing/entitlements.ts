@@ -2,7 +2,7 @@ import { createAdminClient } from '@/lib/supabase/server';
 import { isModaafaOperator } from '@/lib/platform/operators';
 import { readAccessOverrides, type LiveAccessOverrides } from '@/lib/billing/access-overrides';
 
-export type BillingPlan = 'starter' | 'growth' | 'pro';
+export type BillingPlan = 'starter' | 'growth' | 'pro' | 'claude';
 export type MeteredFeature = 'assistant' | 'campaign_builder' | 'audit' | 'manual_sync' | 'execute_action';
 
 type Period = 'day' | 'week' | 'month';
@@ -62,6 +62,16 @@ export const PLAN_LIMITS: Record<BillingPlan, Record<MeteredFeature, FeatureLimi
     manual_sync: { limit: 20, period: 'day' },
     execute_action: { limit: 20, period: 'day' },
   },
+  // Claude connector plan (149 SAR, approved 2026-12-07). The connector runs on
+  // the customer's own Claude, so the in-app assistant stays small; execution
+  // and new campaigns are what this plan pays for.
+  claude: {
+    assistant: { limit: 5, period: 'day' },
+    campaign_builder: { limit: 5, period: 'month' },
+    audit: { limit: 3, period: 'week' },
+    manual_sync: { limit: 5, period: 'day' },
+    execute_action: { limit: 10, period: 'day' },
+  },
   pro: {
     assistant: { limit: 500, period: 'day' },
     campaign_builder: { limit: 100, period: 'month' },
@@ -72,7 +82,7 @@ export const PLAN_LIMITS: Record<BillingPlan, Record<MeteredFeature, FeatureLimi
 };
 
 /** Rank used to pick the most privileged live subscription. */
-const PLAN_RANK: Record<BillingPlan, number> = { starter: 1, growth: 2, pro: 3 };
+const PLAN_RANK: Record<BillingPlan, number> = { claude: 0.5, starter: 1, growth: 2, pro: 3 };
 
 /**
  * The plan whose LIMITS apply to this access.
@@ -96,6 +106,8 @@ export function effectiveLimitPlan(
   subscription: Pick<SubscriptionAccess, 'plan' | 'status'>
 ): BillingPlan | null {
   if (!subscription.plan) return null;
+  // The Claude plan's limits are already below Starter, so its trial keeps them.
+  if (subscription.plan === 'claude') return 'claude';
   return subscription.status === 'trialing' ? 'starter' : subscription.plan;
 }
 
@@ -447,5 +459,5 @@ export function usageWindow(period: Period, now = new Date()) {
 }
 
 function isBillingPlan(value: unknown): value is BillingPlan {
-  return value === 'starter' || value === 'growth' || value === 'pro';
+  return value === 'starter' || value === 'growth' || value === 'pro' || value === 'claude';
 }
