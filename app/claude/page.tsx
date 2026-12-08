@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { buttonClasses } from '@/lib/ui/button';
 import { SiteFooter, SiteHeader } from '@/lib/ui/site-chrome';
 import { PLAN_PRICES_SAR, pageMetadata } from '@/lib/seo/site';
+import { TikTokPixel } from '@/lib/analytics/tiktok-pixel';
 import { ConnectGuide } from './connect-guide';
+import { StepsByEmail } from './steps-by-email';
 
 const PATH = '/claude';
 const CONNECTOR_URL = 'https://ai.modaafa.com/api/mcp';
@@ -30,6 +32,7 @@ export default function ClaudeConnectorPage() {
   const starter = PLAN_PRICES_SAR.find((p) => p.key === 'starter')?.monthly ?? 500;
   return (
     <>
+      <TikTokPixel pageView />
       <SiteHeader />
       <main dir="rtl" className="bg-background text-foreground">
         <section className="mx-auto max-w-[68rem] px-4 pb-14 pt-10 sm:px-8 sm:pt-16">
@@ -45,6 +48,7 @@ export default function ClaudeConnectorPage() {
             الحملة. ولا شي يتغير في حسابك قبل ما تضغط اعتمد.
           </p>
           <ConnectGuide url={CONNECTOR_URL} />
+          <StepsByEmail />
         </section>
 
 
