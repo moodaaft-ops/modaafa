@@ -13,7 +13,7 @@
 export const TIKTOK_PIXEL_ENV = 'TIKTOK_PIXEL_ID';
 
 /** The two conversion events this app reports; PageView is sent separately via `ttq.page()`. */
-export type TikTokConversionEvent = 'CompleteRegistration' | 'Subscribe' | 'Lead';
+export type TikTokConversionEvent = 'CompleteRegistration' | 'Subscribe' | 'SubmitForm';
 
 /** A signup only counts as a registration while the account is this young. */
 export const REGISTRATION_WINDOW_MS = 30 * 60 * 1000;
@@ -54,7 +54,7 @@ export function isRecentRegistration(
 const EVENT_ID_PREFIX: Record<TikTokConversionEvent, string> = {
   CompleteRegistration: 'reg',
   Subscribe: 'sub',
-  Lead: 'lead',
+  SubmitForm: 'lead',
 };
 
 /**

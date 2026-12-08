@@ -31,7 +31,7 @@ export function StepsByEmail() {
         return;
       }
       try {
-        if (body.eventId) window.ttq?.track('Lead', {}, { event_id: body.eventId });
+        if (body.eventId) window.ttq?.track('SubmitForm', {}, { event_id: body.eventId });
       } catch {
         // tracking is best-effort
       }
