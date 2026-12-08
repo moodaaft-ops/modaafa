@@ -6,7 +6,8 @@ import { ConnectGuide } from './connect-guide';
 
 const PATH = '/claude';
 const CONNECTOR_URL = 'https://ai.modaafa.com/api/mcp';
-const SUPPORT_WHATSAPP = 'https://wa.me/966554235720';
+// New product: questions go straight to Ayman so problems surface fast.
+const SUPPORT_WHATSAPP = 'https://wa.me/966541004029';
 
 export const metadata = pageMetadata({
   title: 'مُضاعِف داخل Claude: إعلانات قوقل من المحادثة',
