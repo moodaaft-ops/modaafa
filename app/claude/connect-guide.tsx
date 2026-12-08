@@ -50,6 +50,11 @@ export function ConnectGuide({ url }: { url: string }) {
       el.remove();
     }
     setCopied(true);
+    try {
+      window.ttq?.track('ClickButton', { content_name: 'copy_connector_url' });
+    } catch {
+      // tracking is best-effort
+    }
     setTimeout(() => setCopied(false), 2500);
   }
 

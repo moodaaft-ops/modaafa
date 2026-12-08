@@ -40,6 +40,7 @@ export async function reportTrialStartToTikTok({
 
   let ttclid: string | null = null;
   let client: Record<string, unknown> = {};
+  let email: string | null = null;
   try {
     const { data } = await admin.from('users').select('registration_source').eq('id', userId).maybeSingle();
     ttclid = str(obj(data?.registration_source).ttclid);
@@ -48,6 +49,7 @@ export async function reportTrialStartToTikTok({
   }
   try {
     const { data } = (await admin.auth?.admin?.getUserById(userId)) ?? {};
+    email = str(data?.user?.email)?.toLowerCase() ?? null;
     const reg = obj(obj(data?.user?.user_metadata).reg);
     ttclid = ttclid ?? str(obj(reg.attribution).ttclid);
     client = obj(reg.client);
@@ -55,13 +57,39 @@ export async function reportTrialStartToTikTok({
     if (!ttclid) return { status: 'skipped', reason: 'lookup_failed' };
   }
 
-  const ttp = str(client.ttp);
+  let ttp = str(client.ttp);
+  let ip = str(client.ip);
+  let ua = str(client.ua);
+
+  // Connector signups usually happen in another browser than the ad click (TikTok
+  // in-app browser, then the Claude app). If this user left their email on
+  // /claude first, that row carries the click id and cookie of the ad browser.
+  if (!ttclid && !ttp && email) {
+    try {
+      const { data } = await admin
+        .from('claude_connector_leads')
+        .select('ttclid, ttp, ip, user_agent')
+        .eq('email', email)
+        .order('created_at', { ascending: false })
+        .limit(5);
+      const hit = (Array.isArray(data) ? data : []).find((row: any) => str(row?.ttclid) || str(row?.ttp));
+      if (hit) {
+        ttclid = str(hit.ttclid);
+        ttp = str(hit.ttp);
+        ip = str(hit.ip);
+        ua = str(hit.user_agent);
+      }
+    } catch {
+      // best effort
+    }
+  }
+
   // Without a click id or the TikTok cookie the event cannot be tied to an ad,
   // and an unattributable Subscribe only adds noise to the optimisation.
   if (!ttclid && !ttp) return { status: 'skipped', reason: 'no_match_keys' };
 
   try {
-    return await send({ userId, ttclid, ttp, ip: str(client.ip), userAgent: str(client.ua) }, { env });
+    return await send({ userId, ttclid, ttp, ip, userAgent: ua }, { env });
   } catch {
     return { status: 'failed', detail: 'error' };
   }
