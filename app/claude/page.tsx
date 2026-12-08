@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { buttonClasses } from '@/lib/ui/button';
 import { SiteFooter, SiteHeader } from '@/lib/ui/site-chrome';
 import { PLAN_PRICES_SAR, pageMetadata } from '@/lib/seo/site';
+import { ConnectGuide } from './connect-guide';
 
 const PATH = '/claude';
 const CONNECTOR_URL = 'https://ai.modaafa.com/api/mcp';
@@ -30,7 +31,7 @@ export default function ClaudeConnectorPage() {
     <>
       <SiteHeader />
       <main dir="rtl" className="bg-background text-foreground">
-        <section className="mx-auto max-w-[68rem] px-4 pb-14 pt-14 sm:px-8 sm:pt-20">
+        <section className="mx-auto max-w-[68rem] px-4 pb-14 pt-10 sm:px-8 sm:pt-16">
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <span className="inline-block h-2.5 w-2.5 rounded-[3px] bg-[#FBBC04]" />
             مُضاعِف داخل Claude
@@ -42,45 +43,9 @@ export default function ClaudeConnectorPage() {
             تربط حسابك مرة وحدة، وبعدها تكلمه عادي. يقرأ حملاتك ويفحصها، يجيب لك أحجام البحث من مخطط الكلمات في قوقل، ويجهّز
             الحملة. ولا شي يتغير في حسابك قبل ما تضغط اعتمد.
           </p>
-          <div className="mt-8 max-w-xl rounded-2xl border border-border bg-card p-4">
-            <div className="text-xs text-muted-foreground">رابط الربط</div>
-            <code dir="ltr" className="mt-1 block select-all break-all text-base font-semibold">
-              {CONNECTOR_URL}
-            </code>
-          </div>
+          <ConnectGuide url={CONNECTOR_URL} />
         </section>
 
-        <section className="border-y border-border bg-card">
-          <div className="mx-auto grid max-w-[68rem] gap-10 px-4 py-14 sm:px-8 lg:grid-cols-2">
-            <div>
-              <h2 className="text-2xl font-bold">الربط في Claude</h2>
-              <ol className="mt-5 space-y-4 text-[15px] leading-7">
-                <li>
-                  <b>١.</b> افتح الإعدادات في Claude، وبعدها <span dir="ltr">Connectors</span>
-                </li>
-                <li>
-                  <b>٢.</b> اضغط <span dir="ltr">Add custom connector</span>، سمّه مُضاعِف والصق الرابط اللي فوق
-                </li>
-                <li>
-                  <b>٣.</b> سجّل دخول بحساب قوقل. لو ما عندك حساب إعلانات مربوط، بتربطه في نفس الصفحة وترجع
-                </li>
-                <li>
-                  <b>٤.</b> افتح محادثة جديدة واسأله عن حسابك
-                </li>
-              </ol>
-              <p className="mt-5 text-sm leading-7 text-muted-foreground">
-                نصيحة: خلّ أدوات القراءة على «Always allow» عشان ما يستأذنك مع كل قراءة، وخلّ أدوات التنفيذ تطلب موافقتك.
-              </p>
-            </div>
-            <div>
-              <h2 className="text-2xl font-bold">وفي ChatGPT</h2>
-              <p className="mt-5 text-[15px] leading-7">
-                من إعدادات ChatGPT افتح قسم التطبيقات، فعّل وضع المطوّر، وأنشئ تطبيق جديد بنفس الرابط. هالطريقة للتجربة الحين،
-                والنسخة اللي تنزل من متجر تطبيقات ChatGPT نشتغل عليها.
-              </p>
-            </div>
-          </div>
-        </section>
 
         <section className="mx-auto max-w-[68rem] px-4 py-14 sm:px-8">
           <h2 className="text-2xl font-bold">جرّب تقول له</h2>
