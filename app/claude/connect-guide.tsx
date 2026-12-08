@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 const STEPS = {
   claude: [
@@ -23,6 +23,20 @@ type Tab = keyof typeof STEPS;
 export function ConnectGuide({ url }: { url: string }) {
   const [tab, setTab] = useState<Tab>('claude');
   const [copied, setCopied] = useState(false);
+  const [sound, setSound] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  function toggleSound() {
+    const v = videoRef.current;
+    if (!v) return;
+    const next = !sound;
+    v.muted = !next;
+    if (next) {
+      v.currentTime = 0;
+      void v.play();
+    }
+    setSound(next);
+  }
 
   async function copy() {
     try {
@@ -89,7 +103,10 @@ export function ConnectGuide({ url }: { url: string }) {
               type="button"
               role="tab"
               aria-selected={tab === t}
-              onClick={() => setTab(t)}
+              onClick={() => {
+                setTab(t);
+                setSound(false);
+              }}
               className={`h-11 rounded-lg text-[15px] font-semibold transition ${tab === t ? 'bg-background shadow-sm' : 'text-muted-foreground'}`}
             >
               {t === 'claude' ? 'Claude' : 'ChatGPT'}
@@ -97,19 +114,27 @@ export function ConnectGuide({ url }: { url: string }) {
           ))}
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-border bg-black">
+        <div className="relative overflow-hidden rounded-2xl border border-border bg-black">
           <video
             key={src}
+            ref={videoRef}
             className="aspect-square w-full"
             src={`${src}.mp4`}
             poster={`${src}.jpg`}
             autoPlay
-            muted
+            muted={!sound}
             loop
             playsInline
             preload="metadata"
             aria-label={tab === 'claude' ? 'فيديو شرح ربط مُضاعِف في Claude' : 'فيديو شرح ربط مُضاعِف في ChatGPT'}
           />
+          <button
+            type="button"
+            onClick={toggleSound}
+            className="absolute bottom-3 left-3 rounded-full bg-[#FBBC04] px-4 py-2 text-sm font-bold text-[#0E1426] shadow"
+          >
+            {sound ? 'كتم الصوت' : '🔊 شغّل الشرح بالصوت'}
+          </button>
         </div>
       </div>
     </div>
