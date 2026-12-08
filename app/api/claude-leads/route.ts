@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
   const steps = buildStepsEmail();
   await Promise.allSettled([
     sendEmail({ to: email, subject: steps.subject, html: steps.html, text: steps.text, idempotencyKey: `claude-steps-${leadId}` }),
-    sendServerEvent('Lead', {
+    sendServerEvent('SubmitForm', {
       userId: leadId,
       ttclid,
       ttp,
@@ -81,5 +81,5 @@ export async function POST(req: NextRequest) {
     }),
   ]);
 
-  return NextResponse.json({ ok: true, eventId: buildTikTokEventId('Lead', leadId) });
+  return NextResponse.json({ ok: true, eventId: buildTikTokEventId('SubmitForm', leadId) });
 }

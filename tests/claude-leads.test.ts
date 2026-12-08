@@ -32,10 +32,10 @@ function adminWithLeads(rows: unknown[], email = 'Owner@Example.com') {
   };
 }
 
-test('Lead event id is lead_<id> and shared by pixel and server', () => {
-  assert.equal(buildTikTokEventId('Lead', LEAD), `lead_${LEAD}`);
-  const p = buildServerEventPayload('Lead', 'CABCDEFGHIJ123', { userId: LEAD, ttclid: 'E_C_P_x' })!;
-  assert.equal(p.data[0].event, 'Lead');
+test('SubmitForm event id is lead_<id> and shared by pixel and server', () => {
+  assert.equal(buildTikTokEventId('SubmitForm', LEAD), `lead_${LEAD}`);
+  const p = buildServerEventPayload('SubmitForm', 'CABCDEFGHIJ123', { userId: LEAD, ttclid: 'E_C_P_x' })!;
+  assert.equal(p.data[0].event, 'SubmitForm');
   assert.equal(p.data[0].event_id, `lead_${LEAD}`);
 });
 
